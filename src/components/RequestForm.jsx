@@ -66,6 +66,10 @@ function RequestForm({ onSent }) {
             )}
           </div>
 
+          function sendRequest(data) {
+            console.log(JSON.stringify(data, null, 2))
+          }
+
           <div className="field">
             <label className="field-label" htmlFor="phone">Your phone</label>
             <input
