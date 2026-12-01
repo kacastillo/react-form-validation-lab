@@ -1,31 +1,73 @@
 import { useForm } from "react-hook-form";
-
+import { API } from "../api.js";
 import { SPECIES, LABELS } from "../data/species.js";
 
 function RequestForm({ onSent }) {
   const {
     register,
     handleSubmit,
-    formState: { errors },
-  } = useForm();
+    watch,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm({ mode: "onTouched", shouldUnregister: true });
 
-  function sendRequest(data) {
-    console.log(JSON.stringify(data, null, 2));
+  const species = watch("species");
+  const reason = watch("reason") ?? "";
+
+  async function sendRequest(data) {
+    try {
+      const response = await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+
+      // if (!res.ok) {}
+      if (!response.ok) {
+        const problem = await response.json();
+        setError(problem.field, { message: problem.error });
+        return;
+      }
+      onSent(await response.json());
+    } catch {
+      setError("root", { message: "Could not reach the clinic. Try again." });
+    }
   }
 
   return (
     <section className="panel">
       <h2 className="panel-title">Your pet</h2>
       <form className="request-form" onSubmit={handleSubmit(sendRequest)}>
+
+        {errors.root && (
+          <p className="field-error">{errors.root.message}</p>
+        )}
+
         <div className="field">
           <label className="field-label" htmlFor="petName">Pet's name</label>
-          <input id="petName" className="input" {...register("petName")} />
+          <input
+            id="petName"
+            className={errors.petName ? "input input-error" : "input"}
+            {...register("petName", {
+              required: "Enter your pet's name",
+              validate: (value) =>
+
+                value.trim() !== "" || "Enter a name, not only spaces",
+            })}
+          />
+          {errors.petName && (
+            <p className="field-error">{errors.petName.message}</p>
+          )}
         </div>
 
         <div className="field-row">
           <div className="field">
             <label className="field-label" htmlFor="species">Animal</label>
-            <select id="species" className="input" {...register("species")}>
+            <select
+              id="species"
+              className={errors.species ? "input input-error" : "input"}
+              {...register("species", { required: "Choose the kind of animal" })}
+            >
               <option value="">Choose one</option>
               {SPECIES.map((kind) => (
                 <option key={kind} value={kind}>
@@ -33,24 +75,44 @@ function RequestForm({ onSent }) {
                 </option>
               ))}
             </select>
+            {errors.species && (
+              <p className="field-error">{errors.species.message}</p>
+            )}
           </div>
 
           <div className="field">
             <label className="field-label" htmlFor="weightKg">Weight (kg)</label>
             <input
               id="weightKg"
-              className="input"
+              className={errors.weightKg ? "input input-error" : "input"}
               type="number"
               step="0.1"
-              {...register("weightKg")}
+              {...register("weightKg", {
+                required: "Enter the weight in kg",
+                valueAsNumber: true,
+                min: { value: 0.1, message: "Enter a weight from 0.1 to 100 kg" },
+                max: { value: 100, message: "Enter a weight from 0.1 to 100 kg" },
+              })}
             />
+            {errors.weightKg && (
+              <p className="field-error">{errors.weightKg.message}</p>
+            )}
           </div>
         </div>
 
-        <div className="field">
-          <label className="field-label" htmlFor="otherSpecies">Which animal?</label>
-          <input id="otherSpecies" className="input" {...register("otherSpecies")} />
-        </div>
+        {species === "other" && (
+          <div className="field">
+            <label className="field-label" htmlFor="otherSpecies">Which animal?</label>
+            <input
+              id="otherSpecies"
+              className={errors.otherSpecies ? "input input-error" : "input"}
+              {...register("otherSpecies", { required: "Say which animal" })}
+            />
+            {errors.otherSpecies && (
+              <p className="field-error">{errors.otherSpecies.message}</p>
+            )}
+          </div>
+        )}
 
         <div className="field-row">
           <div className="field">
@@ -66,17 +128,19 @@ function RequestForm({ onSent }) {
             )}
           </div>
 
-          function sendRequest(data) {
-            console.log(JSON.stringify(data, null, 2))
-          }
-
           <div className="field">
             <label className="field-label" htmlFor="phone">Your phone</label>
             <input
               id="phone"
               className={errors.phone ? "input input-error" : "input"}
               type="tel"
-              {...register("phone", { required: "Enter a phone number" })}
+              {...register("phone", {
+                required: "Enter a phone number",
+                pattern: {
+                  value: /^\d{3}-\d{3}-\d{4}$/,
+                  message: "Enter the number as 206-555-0142",
+                },
+              })}
             />
             {errors.phone && (
               <p className="field-error">{errors.phone.message}</p>
@@ -84,6 +148,8 @@ function RequestForm({ onSent }) {
           </div>
         </div>
 
+
+        
         <div className="field">
           <label className="field-label" htmlFor="reason">Reason for the visit</label>
           <textarea
@@ -92,14 +158,18 @@ function RequestForm({ onSent }) {
             rows="3"
             {...register("reason", {
               required: "Say why your pet needs to be seen",
+              maxLength: { value: 200, message: "Keep it to 200 characters" },
             })}
           />
+          <p className="field-hint">{reason.length} of 200 characters</p>
           {errors.reason && (
             <p className="field-error">{errors.reason.message}</p>
           )}
         </div>
 
-        <button className="send-button">Send request</button>
+        <button className="send-button" disabled={isSubmitting}>
+          {isSubmitting ? "Sending…" : "Send request"}
+        </button>
       </form>
     </section>
   );
